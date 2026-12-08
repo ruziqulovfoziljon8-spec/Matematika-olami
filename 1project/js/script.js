@@ -1,19 +1,186 @@
-
+/* =====================================================================
+   1) F5 / YANGILASH => BOSH SAHIFA
+   ===================================================================== */
 (() => {
-  const nav = performance.getEntriesByType('navigation')[0];
-  const isReload = nav ? nav.type === 'reload'
-                       : (performance.navigation && performance.navigation.type === 1);
+  const nav = performance.getEntriesByType("navigation")[0];
+  const isReload = nav
+    ? nav.type === "reload"
+    : performance.navigation && performance.navigation.type === 1;
 
   const path = location.pathname;
-  const isHome = path.endsWith('/') || path.endsWith('index.html');
+  // "/", "/index", "/index.html" va "/papka/" bosh sahifa hisoblanadi
+  const isHome = path.endsWith("/") || /\/index(\.html)?$/.test(path);
 
   if (isReload && !isHome) {
-    // sahifa papkada bo'lsa "../", ildizda bo'lsa "./"
-    const inFolder = /\/(sinf|hero)\//.test(path);
-    location.replace((inFolder ? '../' : './') + 'index.html');
+    const inFolder = /\/(sinf|hero)(\/|$)/.test(path);
+    location.replace((inFolder ? "../" : "./") + "index.html");
   }
 })();
 
+/* =====================================================================
+   2) MOBIL MENYU (hamburger): boshqa kodlarga bog'liq emas
+   ===================================================================== */
+(() => {
+  const tg = document.querySelector(".tg");
+  const links = document.querySelector(".links");
+  if (!tg || !links) return;
+
+  tg.setAttribute("type", "button");
+  tg.setAttribute("aria-label", "Menyu");
+  tg.setAttribute("aria-expanded", "false");
+
+  const setOpen = (open) => {
+    links.classList.toggle("open", open);
+    tg.setAttribute("aria-expanded", String(open));
+    tg.textContent = open ? "✕" : "☰";
+  };
+
+  tg.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(!links.classList.contains("open"));
+  });
+  links.addEventListener("click", (e) => {
+    if (e.target.closest("a")) setOpen(false);
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".nav")) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setOpen(false);
+  });
+  window.addEventListener("resize", () => {
+    if (innerWidth > 820) setOpen(false);
+  });
+})();
+
+/* =====================================================================
+   3) SINFLAR PANELI: faol sinf + animatsiya + o'tish (BITTA ishlovchi)
+   ===================================================================== */
+(() => {
+  const side = document.querySelector(".side");
+  if (!side) return;
+
+  const colors = {
+    1: ["#ff4fa3", "#c04dff"],
+    2: ["#4fc3f7", "#7c4dff"],
+    3: ["#66e0a0", "#2fb6a0"],
+    4: ["#ffd54f", "#ff9a5a"],
+  };
+
+  document.body.classList.add("enter");
+
+  // joriy sinf: manzil "sinf2.html" yoki "sinf2" (Vercel .html siz) bo'lishi mumkin
+  const m = /sinf(\d)(?:\.html)?\/?$/.exec(location.pathname);
+  const current = m ? m[1] : null;
+
+  side.querySelectorAll(".g").forEach((a) => {
+    const s = a.dataset.s;
+    if (colors[s]) {
+      a.style.setProperty("--c1", colors[s][0]);
+      a.style.setProperty("--c2", colors[s][1]);
+    }
+    // HTML dagi qo'lda yozilgan "on" tozalanadi: faqat joriy sinf yonadi
+    a.classList.toggle("on", s === current);
+  });
+
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  side.addEventListener("click", (e) => {
+    const a = e.target.closest(".g");
+    if (!a) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // yangi oynada ochish
+    e.preventDefault();
+    if (a.classList.contains("on")) return;
+
+    const s = a.dataset.s;
+    const [c1, c2] = colors[s] || colors[1];
+    const href = a.href;
+
+    if (reduce) {
+      location.href = href;
+      return;
+    }
+
+    // ripple
+    const r = a.getBoundingClientRect();
+    const d = Math.max(r.width, r.height);
+    const rip = document.createElement("span");
+    rip.className = "g-ripple";
+    rip.style.cssText = `width:${d}px;height:${d}px;left:${
+      e.clientX - r.left - d / 2
+    }px;top:${e.clientY - r.top - d / 2}px`;
+    a.appendChild(rip);
+    setTimeout(() => rip.remove(), 700);
+
+    // ikonka pop
+    a.classList.remove("pop");
+    void a.offsetWidth;
+    a.classList.add("pop");
+
+    // rangli parda
+    const wipe = document.createElement("div");
+    wipe.className = "page-wipe";
+    wipe.style.setProperty("--c1", c1);
+    wipe.style.setProperty("--c2", c2);
+    wipe.style.setProperty("--x", r.left + r.width / 2 + "px");
+    wipe.style.setProperty("--y", r.top + r.height / 2 + "px");
+    wipe.innerHTML = `<span>${s}-sinf</span>`;
+    document.body.appendChild(wipe);
+    requestAnimationFrame(() => wipe.classList.add("go"));
+
+    setTimeout(() => {
+      location.href = href;
+    }, 650);
+  });
+
+  // "Orqaga" tugmasi bilan qaytganda pardani olib tashlash
+  window.addEventListener("pageshow", () =>
+    document.querySelectorAll(".page-wipe").forEach((w) => w.remove())
+  );
+})();
+
+/* =====================================================================
+   4) KO'RINISH ANIMATSIYASI (.rv) VA HISOBLAGICHLAR (data-c)
+   ===================================================================== */
+(() => {
+  const io = new IntersectionObserver(
+    (es) =>
+      es.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add("show");
+          io.unobserve(e.target);
+        }
+      }),
+    { threshold: 0.12 }
+  );
+  document.querySelectorAll(".rv").forEach((e) => io.observe(e));
+
+  const cio = new IntersectionObserver(
+    (es) =>
+      es.forEach((e) => {
+        if (!e.isIntersecting) return;
+        const el = e.target,
+          end = +el.dataset.c;
+        let c = 0;
+        const s = Math.max(1, Math.round(end / 40));
+        const t = setInterval(() => {
+          c += s;
+          if (c >= end) {
+            c = end;
+            clearInterval(t);
+          }
+          el.textContent = c;
+        }, 28);
+        cio.unobserve(el);
+      }),
+    { threshold: 0.5 }
+  );
+  document.querySelectorAll("[data-c]").forEach((c) => cio.observe(c));
+})();
+
+/* =====================================================================
+   5) TOPSHIRIQLAR (#tasks bo'lgan sahifalarda)
+   ===================================================================== */
 const T = [
   {
     c: 1,
@@ -112,8 +279,10 @@ const T = [
     a: "1- va 2-kun yig‘indisi S: S + S/2 + 48 = 864 → S = 544. 3-kun = 272 + 48 = 320 ta.",
   },
 ];
+
 const box = document.getElementById("tasks");
 function draw(f) {
+  if (!box) return;
   box.innerHTML = T.filter((x) => f == "all" || x.c == f)
     .map(
       (x) =>
@@ -142,61 +311,10 @@ document.querySelectorAll(".tab").forEach(
       draw(t.dataset.f);
     })
 );
-const menuToggle = document.querySelector(".tg");
-const menuLinks = document.querySelector(".links");
-if (menuToggle && menuLinks)
-  menuToggle.onclick = () => menuLinks.classList.toggle("open");
-const soon = document.getElementById("soon");
-document.querySelectorAll(".g").forEach(
-  (g) =>
-    (g.onclick = () => {
-      const grade = g.dataset.s;
-      const path = location.pathname.replace(/\\/g, "/");
-      let target;
 
-      if (path.includes("/sinf/")) {
-        target = "./sinf" + grade + ".html";
-      } else if (path.includes("/hero/")) {
-        target = "../sinf/sinf" + grade + ".html";
-      } else {
-        target = "./sinf/sinf" + grade + ".html";
-      }
-
-      location.href = target;
-    })
-);
-const io = new IntersectionObserver(
-  (es) =>
-    es.forEach((e) => {
-      if (e.isIntersecting) {
-        e.target.classList.add("show");
-        io.unobserve(e.target);
-      }
-    }),
-  { threshold: 0.12 }
-);
-document.querySelectorAll(".rv").forEach((e) => io.observe(e));
-const cio = new IntersectionObserver(
-  (es) =>
-    es.forEach((e) => {
-      if (!e.isIntersecting) return;
-      const el = e.target,
-        end = +el.dataset.c;
-      let c = 0;
-      const s = Math.max(1, Math.round(end / 40));
-      const t = setInterval(() => {
-        c += s;
-        if (c >= end) {
-          c = end;
-          clearInterval(t);
-        }
-        el.textContent = c;
-      }, 28);
-      cio.unobserve(el);
-    }),
-  { threshold: 0.5 }
-);
-document.querySelectorAll("[data-c]").forEach((c) => cio.observe(c));
+/* =====================================================================
+   6) ALOQA SHAKLI (#send bo'lgan sahifada)
+   ===================================================================== */
 const sb = document.getElementById("send");
 if (sb)
   sb.onclick = () => {
@@ -215,63 +333,3 @@ if (sb)
       document.getElementById("role").value = "";
     }
   };
-
-  /* ===== SINFLAR TUGMALARI ANIMATSIYASI ===== */
-(() => {
-  const colors = {
-    1: ['#ff4fa3', '#c04dff'],
-    2: ['#4fc3f7', '#7c4dff'],
-    3: ['#66e0a0', '#2fb6a0'],
-    4: ['#ffd54f', '#ff9a5a']
-  };
-
-  document.body.classList.add('enter');
-
-  document.querySelectorAll('.side .g').forEach(a => {
-    const s = a.dataset.s;
-    const [c1, c2] = colors[s];
-    a.style.setProperty('--c1', c1);
-    a.style.setProperty('--c2', c2);
-
-    // joriy sahifani faol qilish
-    if (location.pathname.endsWith('sinf' + s + '.html')) a.classList.add('on');
-
-    a.addEventListener('click', e => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-      e.preventDefault();
-      if (a.classList.contains('on')) return;
-
-      // ripple
-      const r = a.getBoundingClientRect();
-      const d = Math.max(r.width, r.height);
-      const rip = document.createElement('span');
-      rip.className = 'g-ripple';
-      rip.style.cssText =
-        `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
-      a.appendChild(rip);
-      setTimeout(() => rip.remove(), 700);
-
-      // ikonka "pop"
-      a.classList.remove('pop');
-      void a.offsetWidth;
-      a.classList.add('pop');
-
-      // rangli parda
-      const wipe = document.createElement('div');
-      wipe.className = 'page-wipe';
-      wipe.style.setProperty('--c1', c1);
-      wipe.style.setProperty('--c2', c2);
-      wipe.style.setProperty('--x', (r.left + r.width / 2) + 'px');
-      wipe.style.setProperty('--y', (r.top + r.height / 2) + 'px');
-      wipe.innerHTML = `<span>${s}-sinf</span>`;
-      document.body.appendChild(wipe);
-      requestAnimationFrame(() => wipe.classList.add('go'));
-
-      setTimeout(() => (location.href = a.href), 650);
-    });
-  });
-
-  // "Orqaga" tugmasi bilan qaytganda pardani olib tashlash
-  window.addEventListener('pageshow', () =>
-    document.querySelectorAll('.page-wipe').forEach(w => w.remove()));
-})();
