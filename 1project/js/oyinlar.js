@@ -426,6 +426,23 @@
     },
   ];
 
+  /* qo‘shimcha topshiriqlarni asosiy ro‘yxatga qo‘shamiz */
+  if (window.OY_EXTRA && Array.isArray(window.OY_EXTRA)) {
+    var existingNos = {};
+    TASKS.forEach(function (t) {
+      existingNos[t.no] = true;
+    });
+    window.OY_EXTRA.forEach(function (t) {
+      if (!existingNos[t.no]) {
+        TASKS.push(t);
+        existingNos[t.no] = true;
+      }
+    });
+    TASKS.sort(function (a, b) {
+      return a.no - b.no;
+    });
+  }
+
   /* ---------- holat ---------- */
   var done = {},
     state = {};
@@ -470,7 +487,9 @@
       chips +
       "</div>" +
       (n === total
-        ? '<div class="oy-c tk-win"><div class="oy-big">🏆</div><div class="oy-h3">Barakalla! Barcha 10 ta topshiriq bajarildi!</div></div>'
+        ? '<div class="oy-c tk-win"><div class="oy-big">🏆</div><div class="oy-h3">Barakalla! Barcha ' +
+          total +
+          " ta topshiriq bajarildi!</div></div>"
         : "") +
       "</div>"
     );
